@@ -1,0 +1,8 @@
+# Build artifacts
+*.o
+rcc_design
+run_tests
+
+# Generated outputs & OS files
+*.csv
+.DS_Store
