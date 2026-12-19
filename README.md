@@ -1,46 +1,38 @@
-# RCC Beam Limit State Design & Analysis Tool (IS 456:2000)
+# RCC Beam Limit State Design & Analysis (IS 456:2000)
 
-A lightweight, high-performance computational engineering tool written in **C++** for the automated **Limit State Analysis and Design** of singly and doubly reinforced concrete beams in strict compliance with the Indian Standard code **IS 456:2000**.
+A C++17 command-line tool I wrote to automate **IS 456:2000** limit state calculations for rectangular reinforced concrete beams instead of repeating manual SP:16 chart lookups.
 
----
+## What It Does
 
-## Key Features
+- **Flexural design (`design_flexure`):** Checks $M_u$ against $M_{u,\lim}$ and designs either a singly or doubly reinforced rectangular section ($x_u$, $A_{st}$, $A_{sc}$). Uses the IS 456 Fig. 23B (Table A) inelastic steel curve to compute compression steel stress $f_{sc}$ and deducts displaced concrete stress $f_{cc}$.
+- **Section analysis (`analyze_section`):** Given existing steel areas $(A_{st}, A_{sc})$, solves force equilibrium $C_c(x_u) + C_s(x_u) = T(x_u)$ by bisection to find the neutral axis depth, steel strains, failure mode (under-reinforced, balanced, or over-reinforced), and moment capacity.
+- **Shear design (`design_shear`):** Computes $\tau_v$, $\tau_c$ (Table 19 fit), and $\tau_{c,\max}$ (Table 20), caps stirrup $f_y$ at $415\text{ MPa}$ per Cl. 40.4, and selects 2-legged vertical stirrup spacing within Cl. 26.5.1.6 limits.
+- **Deflection & detailing checks:** Verifies span-to-effective-depth ratios per Cl. 23.2.1 (Fig. 4 $k_t$, Fig. 5 $k_c$), minimum/maximum tension steel, side-face reinforcement ($D > 750\text{ mm}$), and single-layer bar spacing.
+- **SP:16 / IS 456 checks:** Includes 12 reference cases comparing computed outputs against SP:16 tables and hand calculations.
 
-### 1. Beam Design Mode (Given Factored Loads)
-- Computes limiting moment capacity ($M_{u,\text{lim}}$) based on steel grade ($Fe250$, $Fe415$, $Fe500$, $Fe550$).
-- If $M_u \le M_{u,\text{lim}}$: Automates tension steel calculation ($A_{st}$), verifies codal boundaries ($A_{st,\min}$ and $A_{st,\max}$), and suggests bar sizes.
-- If $M_u > M_{u,\text{lim}}$: Flags over-reinforced section and provides exact requirements for:
-  - Required increase in effective depth ($d_{\text{req}}$).
-  - Compression steel ($A_{sc}$) and tension steel ($A_{st}$) for a doubly reinforced section.
-- **Shear Design (Clause 40):** Computes nominal shear stress ($\tau_v$), permissible concrete shear strength ($\tau_c$), and outputs 2-legged 8 mm stirrup spacing with code maximum limits.
+## Build and Run
 
-### 2. Beam Analysis Mode (Given Existing Section & Steel)
-- Evaluates actual neutral axis depth ($x_u$) and compares with $x_{u,\max}$.
-- Classifies section as **Under-reinforced**, **Balanced**, or **Over-reinforced**.
-- **Over-Reinforced Dual Evaluation:**
-  - **Codal Option:** Caps design moment at $M_{u,\text{lim}}$ per IS 456 to prevent brittle concrete crushing and outputs required compression steel ($A_{sc}$) to restore ductility.
-  - **Exact Theoretical Strain-Compatibility:** Formulates and solves the non-linear quadratic compatibility equation ($0.36 f_{ck} b x_u = A_{st} f_{st}$) to determine the true neutral axis ($x_u$), true steel strain ($\epsilon_{st}$), actual steel stress ($f_{st} < 0.87 f_y$), and true flexural capacity.
-
----
-
-## Technical Specifications & Design Codes
-- **Design Standard:** IS 456:2000 (Plain and Reinforced Concrete - Code of Practice)
-- **Programming Language:** C++ (C++11 or higher)
-- **Compiler:** Clang / GCC (Cross-platform compatible)
-
----
-
-## How to Build and Run
-
-### On macOS / Linux:
 ```bash
-# Clone the repository
-git clone [https://github.com/](https://github.com/)<your-username>/rcc-beam-limit-state-design.git
-cd rcc-beam-limit-state-design
+make
+make test
+./rcc_design --benchmarks
+./rcc_design --demo
+```
 
-# Compile using g++ or clang++
-g++ -std=c++11 rcc_beam_system.cpp -o rcc_beam_system
+CLI usage examples:
 
-# Run the executable
-./rcc_beam_system
-# rcc-beam-limit-state-design
+```bash
+# Interactive menu
+./rcc_design
+
+# Direct design (b=300, D=550, cover=50, M25, Fe500, Mu=180 kN-m, Vu=135 kN, L=6.0 m, SSB)
+./rcc_design --design 300 550 50 25 500 180 135 6.0 ssb --csv out.csv
+
+# Strain-compatibility analysis (Ast=1885 mm^2, Asc=628 mm^2)
+./rcc_design --analyze 300 550 50 50 25 500 1885 628
+```
+
+## Current Scope / Limitations
+
+- Handles rectangular beam sections only (flanged T/L-beams and torsion reinforcement per Cl. 41 are not implemented yet).
+- Assumes 2-legged vertical stirrups (`#8`, `#10`, `#12`); inclined stirrups and bent-up bars are not included.
